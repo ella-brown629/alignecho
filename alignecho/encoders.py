@@ -71,3 +71,67 @@ class ConvSubsampler(nn.Module):
         return lengths
 
 
+@dataclass
+class AudioEncoderConfig:
+    in_dim: int = 80
+    hidden: int = 256
+    proj_dim: int = 256
+    num_layers: int = 4
+    num_heads: int = 4
+    ffn_dim: int = 1024
+    dropout: float = 0.1
+    use_subsampler: bool = True
+
+
+class AudioEncoder(nn.Module):
+    """Mel/SSL -> transformer encoder -> mean pool -> projection.
+
+    Accepts a frame tensor ``(B, T, in_dim)`` and an optional ``lengths``
+    vector ``(B,)`` giving the number of valid frames per item. Returns an
+    L2-normalisable utterance embedding of size ``proj_dim``.
+    """
+
+    def __init__(self, cfg: AudioEncoderConfig):
+        super().__init__()
+        self.cfg = cfg
+        if cfg.use_subsampler:
+            self.subsampler = ConvSubsampler(cfg.in_dim, cfg.hidden, cfg.dropout)
+            enc_in = cfg.hidden
+        else:
+            self.subsampler = None
+            enc_in = cfg.in_dim
+        self.input_proj = nn.Linear(enc_in, cfg.hidden)
+        layer = nn.TransformerEncoderLayer(
+            d_model=cfg.hidden,
+            nhead=cfg.num_heads,
+            dim_feedforward=cfg.ffn_dim,
+            dropout=cfg.dropout,
+            batch_first=True,
+            activation="gelu",
+        )
+        self.encoder = nn.TransformerEncoder(layer, num_layers=cfg.num_layers)
+        self.proj = nn.Linear(cfg.hidden, cfg.proj_dim)
+
+    def _build_pad_mask(self, lengths: Optional[torch.Tensor], t: int,
+                        device: torch.device) -> Optional[torch.Tensor]:
+        if lengths is None:
+            return None
+        idx = torch.arange(t, device=device).unsqueeze(0)
+        # True where padded (transformer expects True == ignore)
+        return idx >= lengths.unsqueeze(1)
+
+    def forward(self, feats: torch.Tensor,
+                lengths: Optional[torch.Tensor] = None) -> torch.Tensor:
+        if self.subsampler is not None:
+            feats = self.subsampler(feats)
+            if lengths is not None:
+                lengths = self.subsampler.out_lengths(lengths)
+        h = self.input_proj(feats)
+        pad_mask = self._build_pad_mask(lengths, h.size(1), h.device)
+        h = self.encoder(h, src_key_padding_mask=pad_mask)
+        # mean-pool over valid frames
+        keep = None if pad_mask is None else (~pad_mask)
+        pooled = masked_mean(h, keep)
+        return self.proj(pooled)
+
+
