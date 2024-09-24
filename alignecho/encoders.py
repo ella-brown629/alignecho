@@ -41,3 +41,33 @@ def masked_mean(x: torch.Tensor, mask: Optional[torch.Tensor]) -> torch.Tensor:
     return pooled
 
 
+class ConvSubsampler(nn.Module):
+    """Strided 1-D conv stack that downsamples the audio time axis by 4x.
+
+    Keeps the receptive field small but cheap; this is the workhorse front end
+    when feeding raw log-mel frames (typically 80 mels @ 100 Hz).
+    """
+
+    def __init__(self, in_dim: int, hidden: int, dropout: float = 0.1):
+        super().__init__()
+        self.conv1 = nn.Conv1d(in_dim, hidden, kernel_size=5, stride=2, padding=2)
+        self.conv2 = nn.Conv1d(hidden, hidden, kernel_size=5, stride=2, padding=2)
+        self.norm = nn.LayerNorm(hidden)
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: (B, T, in_dim) -> (B, in_dim, T) for conv1d
+        x = x.transpose(1, 2)
+        x = F.gelu(self.conv1(x))
+        x = F.gelu(self.conv2(x))
+        x = x.transpose(1, 2)  # back to (B, T', hidden)
+        x = self.norm(x)
+        return self.drop(x)
+
+    def out_lengths(self, lengths: torch.Tensor) -> torch.Tensor:
+        """Propagate input frame counts through the two stride-2 convs."""
+        for _ in range(2):
+            lengths = torch.div(lengths + 1, 2, rounding_mode="floor")
+        return lengths
+
+
