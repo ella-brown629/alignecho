@@ -135,3 +135,41 @@ class AudioEncoder(nn.Module):
         return self.proj(pooled)
 
 
+@dataclass
+class TextEncoderConfig:
+    model_name: str = "distilbert-base-uncased"
+    proj_dim: int = 256
+    max_length: int = 64
+    pooling: str = "mean"  # one of {"mean", "cls"}
+    freeze_backbone: bool = False
+
+
+class TextEncoder(nn.Module):
+    """HuggingFace transformer -> pooling -> projection into the shared space."""
+
+    def __init__(self, cfg: TextEncoderConfig):
+        super().__init__()
+        if not _HAS_TRANSFORMERS:
+            raise ImportError(
+                "transformers is required for TextEncoder; install with "
+                "`pip install transformers`"
+            )
+        self.cfg = cfg
+        self.backbone = AutoModel.from_pretrained(cfg.model_name)
+        hidden = self.backbone.config.hidden_size
+        self.proj = nn.Linear(hidden, cfg.proj_dim)
+        if cfg.freeze_backbone:
+            for p in self.backbone.parameters():
+                p.requires_grad_(False)
+
+    def forward(self, input_ids: torch.Tensor,
+                attention_mask: Optional[torch.Tensor] = None) -> torch.Tensor:
+        out = self.backbone(input_ids=input_ids, attention_mask=attention_mask)
+        hidden = out.last_hidden_state  # (B, L, H)
+        if self.cfg.pooling == "cls":
+            pooled = hidden[:, 0]
+        else:
+            pooled = masked_mean(hidden, attention_mask)
+        return self.proj(pooled)
+
+
