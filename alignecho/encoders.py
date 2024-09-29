@@ -173,3 +173,42 @@ class TextEncoder(nn.Module):
         return self.proj(pooled)
 
 
+class AlignEchoModel(nn.Module):
+    """Bundles the two towers plus a learnable temperature (logit scale).
+
+    The temperature is parameterised in log-space following CLIP; this keeps
+    the optimisation well-conditioned and prevents the scale from collapsing
+    toward zero early in training.
+    """
+
+    def __init__(self, audio: AudioEncoder, text: TextEncoder,
+                 init_temperature: float = 0.07, max_logit_scale: float = 100.0):
+        super().__init__()
+        self.audio = audio
+        self.text = text
+        import math
+
+        self.logit_scale = nn.Parameter(torch.tensor(math.log(1.0 / init_temperature)))
+        self.max_logit_scale = max_logit_scale
+
+    def encode_audio(self, feats, lengths=None, normalize: bool = True):
+        emb = self.audio(feats, lengths)
+        return F.normalize(emb, dim=-1) if normalize else emb
+
+    def encode_text(self, input_ids, attention_mask=None, normalize: bool = True):
+        emb = self.text(input_ids, attention_mask)
+        return F.normalize(emb, dim=-1) if normalize else emb
+
+    def clamp_logit_scale(self):
+        """Keep exp(logit_scale) bounded; call after each optimiser step."""
+        import math
+
+        with torch.no_grad():
+            self.logit_scale.clamp_(max=math.log(self.max_logit_scale))
+
+    def forward(self, batch: dict) -> dict:
+        a = self.encode_audio(batch["audio_feats"], batch.get("audio_lengths"))
+        t = self.encode_text(batch["input_ids"], batch.get("attention_mask"))
+        scale = self.logit_scale.exp()
+        logits = scale * a @ t.t()
+        return {"audio_emb": a, "text_emb": t, "logits": logits, "scale": scale}
