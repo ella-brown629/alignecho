@@ -105,3 +105,76 @@ class LogMelExtractor:
         return logmel.transpose(0, 1).contiguous()  # (T, n_mels)
 
 
+class AudioTextDataset(Dataset):
+    """Pairs of (log-mel audio features, raw caption text)."""
+
+    def __init__(self, manifest: str,
+                 extractor: Optional[LogMelExtractor] = None,
+                 max_frames: int = 1500):
+        self.items = read_manifest(manifest)
+        self.extractor = extractor or LogMelExtractor()
+        self.max_frames = max_frames
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    def __getitem__(self, idx: int) -> Dict:
+        item = self.items[idx]
+        feats = self.extractor(item.audio_path)
+        if feats.size(0) > self.max_frames:
+            # center-crop overly long clips to bound memory
+            start = (feats.size(0) - self.max_frames) // 2
+            feats = feats[start:start + self.max_frames]
+        return {
+            "uid": item.uid,
+            "audio_feats": feats,
+            "audio_length": feats.size(0),
+            "text": item.text,
+        }
+
+
+class Collator:
+    """Pad a list of dataset items into a batch and tokenise the text.
+
+    Holds a HuggingFace tokenizer; constructed lazily so importing this module
+    never forces a transformers install. ``__call__`` returns a dict ready to
+    feed straight into :class:`alignecho.encoders.AlignEchoModel`.
+    """
+
+    def __init__(self, tokenizer=None, max_length: int = 64):
+        self.tokenizer = tokenizer
+        self.max_length = max_length
+
+    def __call__(self, batch: List[Dict]) -> Dict:
+        feats = [b["audio_feats"] for b in batch]
+        lengths = torch.tensor([b["audio_length"] for b in batch], dtype=torch.long)
+        max_t = int(lengths.max().item())
+        dim = feats[0].size(1)
+        padded = feats[0].new_zeros(len(batch), max_t, dim)
+        for i, f in enumerate(feats):
+            padded[i, : f.size(0)] = f
+
+        out: Dict = {
+            "uids": [b["uid"] for b in batch],
+            "audio_feats": padded,
+            "audio_lengths": lengths,
+            "texts": [b["text"] for b in batch],
+        }
+        if self.tokenizer is not None:
+            tok = self.tokenizer(
+                [b["text"] for b in batch],
+                padding=True, truncation=True,
+                max_length=self.max_length, return_tensors="pt",
+            )
+            out["input_ids"] = tok["input_ids"]
+            out["attention_mask"] = tok["attention_mask"]
+        return out
+
+
+def build_collate(model_name: str = "distilbert-base-uncased",
+                  max_length: int = 64) -> Collator:
+    """Convenience factory that loads the matching tokenizer."""
+    from transformers import AutoTokenizer  # local import keeps deps optional
+
+    tok = AutoTokenizer.from_pretrained(model_name)
+    return Collator(tok, max_length=max_length)
