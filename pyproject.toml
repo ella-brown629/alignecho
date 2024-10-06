@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alignecho"
+version = "0.1.0"
+description = "Cross-modal audio-text alignment & retrieval toolkit."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "Wu Yunling" }]
+dependencies = [
+    "torch>=1.12",
+    "transformers>=4.20",
+    "numpy>=1.21",
+]
+
+[tool.setuptools.packages.find]
+include = ["alignecho*"]
