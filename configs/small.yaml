@@ -1,0 +1,30 @@
+# A light config for quick smoke runs on a laptop / CI.
+train_manifest: data/toy_train.tsv
+val_manifest: data/toy_val.tsv
+batch_size: 8
+num_workers: 0
+epochs: 2
+device: cpu
+log_every: 5
+output_dir: runs/small
+
+audio:
+  hidden: 128
+  proj_dim: 128
+  num_layers: 2
+  num_heads: 2
+  ffn_dim: 256
+
+text:
+  model_name: distilbert-base-uncased
+  proj_dim: 128
+  max_length: 32
+
+optim:
+  lr: 3.0e-4
+  warmup_steps: 50
+  max_steps: 400
+
+loss:
+  name: hybrid
+  alpha: 0.7
