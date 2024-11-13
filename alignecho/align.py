@@ -36,3 +36,32 @@ def cosine_sim_matrix(audio: np.ndarray, text: np.ndarray,
     return a @ t.T
 
 
+@dataclass
+class AlignmentResult:
+    path: List[Tuple[int, int]]
+    cost: float
+    cost_matrix: np.ndarray = field(repr=False)
+    sim_matrix: np.ndarray = field(repr=False)
+
+    def to_frame_token_map(self) -> np.ndarray:
+        """Collapse the path to one assigned token index per audio frame.
+
+        When a frame maps to multiple tokens (a horizontal run) we keep the
+        last token on the path for that frame, which corresponds to the most
+        advanced token the alignment has reached.
+        """
+        n_frames = self.sim_matrix.shape[0]
+        mapping = np.full(n_frames, -1, dtype=np.int64)
+        for i, j in self.path:
+            mapping[i] = j
+        # forward-fill any frame that never appeared (shouldn't happen for a
+        # complete path, but guards against degenerate inputs)
+        last = 0
+        for i in range(n_frames):
+            if mapping[i] < 0:
+                mapping[i] = last
+            else:
+                last = mapping[i]
+        return mapping
+
+
