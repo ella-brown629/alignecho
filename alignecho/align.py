@@ -143,3 +143,26 @@ def _backtrace(back: np.ndarray, n: int, m: int) -> List[Tuple[int, int]]:
     return path
 
 
+def segment_boundaries(result: AlignmentResult,
+                       hop_seconds: float) -> List[Tuple[int, float, float]]:
+    """Derive (token_index, start_sec, end_sec) spans from an alignment.
+
+    ``hop_seconds`` is the audio frame hop in seconds (e.g. 0.01 for a 10 ms
+    hop). Tokens that the path never dwells on collapse to zero-length spans,
+    which downstream code can choose to drop.
+    """
+    mapping = result.to_frame_token_map()
+    spans: List[Tuple[int, float, float]] = []
+    if mapping.size == 0:
+        return spans
+    cur_tok = int(mapping[0])
+    start = 0
+    for frame in range(1, mapping.size):
+        if int(mapping[frame]) != cur_tok:
+            spans.append((cur_tok, start * hop_seconds, frame * hop_seconds))
+            cur_tok = int(mapping[frame])
+            start = frame
+    spans.append((cur_tok, start * hop_seconds, mapping.size * hop_seconds))
+    return spans
+
+
