@@ -130,7 +130,7 @@ def _backtrace(back: np.ndarray, n: int, m: int) -> List[Tuple[int, int]]:
     we never step off the grid.
     """
     i, j = n - 1, m - 1
-    path: List[Tuple[int, int]] = []
+    path: List[Tuple[int, int]] = [(i, j)]
     while (i, j) != (0, 0):
         k = back[i, j]
         if k < 0:
