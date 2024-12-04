@@ -166,3 +166,13 @@ def segment_boundaries(result: AlignmentResult,
     return spans
 
 
+def soft_alignment(sim: np.ndarray, temperature: float = 0.1) -> np.ndarray:
+    """A differentiable-style soft alignment via row-wise softmax.
+
+    Not used by the hard DTW path but handy as an attention-like visualisation
+    or as a cheap alternative when a strict monotonic path is not required.
+    """
+    z = sim / max(temperature, 1e-6)
+    z = z - z.max(axis=1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=1, keepdims=True)
