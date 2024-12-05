@@ -45,3 +45,21 @@ def test_dtw_endpoints_anchored_with_band():
     assert result.path[-1] == (11, 11)
 
 
+def test_segment_boundaries_cover_full_duration():
+    sim = np.eye(5)
+    result = dtw_align(sim)
+    spans = segment_boundaries(result, hop_seconds=0.01)
+    assert spans[0][1] == 0.0
+    assert spans[-1][2] == pytest.approx(5 * 0.01)
+
+
+def test_soft_alignment_rows_sum_to_one():
+    rng = np.random.RandomState(7)
+    sim = rng.rand(4, 9)
+    soft = soft_alignment(sim, temperature=0.2)
+    assert np.allclose(soft.sum(axis=1), 1.0)
+
+
+def test_dtw_rejects_empty():
+    with pytest.raises(ValueError):
+        dtw_align(np.zeros((0, 3)))
