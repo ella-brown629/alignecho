@@ -45,3 +45,37 @@ class InfoNCELoss(nn.Module):
         return info_nce(logits, targets, self.label_smoothing)
 
 
+def _pairwise_cosine(a: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+    a = F.normalize(a, dim=-1)
+    t = F.normalize(t, dim=-1)
+    return a @ t.t()
+
+
+class TripletMarginLoss(nn.Module):
+    """Hardest-negative triplet loss, kept around for baseline comparisons.
+
+    For each anchor we mine the single hardest negative within the batch
+    (max-violating), which empirically trains faster than random negatives on
+    small batches. Both retrieval directions are summed.
+    """
+
+    def __init__(self, margin: float = 0.2):
+        super().__init__()
+        self.margin = margin
+
+    def forward(self, audio_emb: torch.Tensor, text_emb: torch.Tensor) -> torch.Tensor:
+        sim = _pairwise_cosine(audio_emb, text_emb)  # (B, B)
+        pos = sim.diag().view(-1, 1)
+        # mask the diagonal so positives are never picked as negatives
+        eye = torch.eye(sim.size(0), device=sim.device, dtype=torch.bool)
+        neg = sim.masked_fill(eye, float("-inf"))
+
+        # audio anchor: cost of caption retrieval
+        cost_t = (self.margin + neg - pos).clamp_min(0)
+        # text anchor: cost of audio retrieval (transpose)
+        cost_a = (self.margin + neg.t() - pos.t()).clamp_min(0)
+        hard_t = cost_t.max(dim=1)[0]
+        hard_a = cost_a.max(dim=1)[0]
+        return (hard_t.mean() + hard_a.mean())
+
+
