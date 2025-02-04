@@ -1,0 +1,51 @@
+"""Cross-modal retrieval metrics: Recall@k, median rank and mean rank.
+
+Given a square (or rectangular) cross-modal similarity matrix where row ``i``
+and column ``i`` form a ground-truth pair, we rank every gallery item per query
+and summarise how highly the true match is ranked. All functions are numpy and
+operate on the full matrix at once -- no Python-level per-query loops.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, Iterable, List, Optional, Sequence
+
+import numpy as np
+
+
+def ranks_of_matches(sim: np.ndarray,
+                     gt: Optional[np.ndarray] = None) -> np.ndarray:
+    """Return the 1-based rank of the ground-truth match for each query row.
+
+    ``sim`` is ``(N_query, N_gallery)`` with higher == better. By default the
+    ground-truth gallery index for query ``i`` is ``i`` (the aligned diagonal).
+    Pass ``gt`` to supply an explicit mapping when the gallery is reordered.
+    """
+    n = sim.shape[0]
+    if gt is None:
+        gt = np.arange(n)
+    # argsort descending: for each row, gallery indices from best to worst.
+    order = np.argsort(-sim, axis=1, kind="stable")
+    # position of the true index within the sorted order, per row
+    # (vectorised: build a rank lookup with argsort-of-argsort)
+    inv = np.argsort(order, axis=1, kind="stable")  # inv[i, g] = rank of g
+    ranks = inv[np.arange(n), gt] + 1  # +1 for 1-based ranks
+    return ranks.astype(np.int64)
+
+
+def recall_at_k(ranks: np.ndarray, k: int) -> float:
+    """Fraction of queries whose true match falls within the top ``k``."""
+    if k <= 0:
+        raise ValueError("k must be positive")
+    return float((ranks <= k).mean())
+
+
+def median_rank(ranks: np.ndarray) -> float:
+    return float(np.median(ranks))
+
+
+def mean_rank(ranks: np.ndarray) -> float:
+    return float(np.mean(ranks))
+
+
