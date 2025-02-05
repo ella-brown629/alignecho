@@ -49,3 +49,7 @@ def mean_rank(ranks: np.ndarray) -> float:
     return float(np.mean(ranks))
 
 
+def mean_reciprocal_rank(ranks: np.ndarray) -> float:
+    return float(np.mean(1.0 / ranks))
+
+
