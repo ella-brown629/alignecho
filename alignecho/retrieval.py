@@ -53,3 +53,40 @@ def mean_reciprocal_rank(ranks: np.ndarray) -> float:
     return float(np.mean(1.0 / ranks))
 
 
+@dataclass
+class RetrievalReport:
+    direction: str
+    n_queries: int
+    recall: Dict[int, float]
+    medr: float
+    meanr: float
+    mrr: float
+
+    def as_row(self) -> Dict[str, float]:
+        row: Dict[str, float] = {"direction": self.direction,
+                                 "n": self.n_queries}
+        for k, v in self.recall.items():
+            row[f"R@{k}"] = round(100.0 * v, 2)
+        row["MedR"] = self.medr
+        row["MeanR"] = round(self.meanr, 2)
+        row["MRR"] = round(self.mrr, 4)
+        return row
+
+
+def evaluate_direction(sim: np.ndarray,
+                       ks: Sequence[int] = (1, 5, 10),
+                       direction: str = "a2t",
+                       gt: Optional[np.ndarray] = None) -> RetrievalReport:
+    """Compute the full metric bundle for one retrieval direction."""
+    ranks = ranks_of_matches(sim, gt)
+    recall = {k: recall_at_k(ranks, k) for k in ks}
+    return RetrievalReport(
+        direction=direction,
+        n_queries=int(sim.shape[0]),
+        recall=recall,
+        medr=median_rank(ranks),
+        meanr=mean_rank(ranks),
+        mrr=mean_reciprocal_rank(ranks),
+    )
+
+
