@@ -90,3 +90,25 @@ def evaluate_direction(sim: np.ndarray,
     )
 
 
+def evaluate_bidirectional(audio_emb: np.ndarray,
+                           text_emb: np.ndarray,
+                           ks: Sequence[int] = (1, 5, 10),
+                           normalize: bool = True) -> List[RetrievalReport]:
+    """Evaluate both audio->text and text->audio retrieval.
+
+    Embeddings are ``(N, D)``; row ``i`` of each is a positive pair. Returns a
+    list with the a2t report first, then t2a.
+    """
+    if normalize:
+        audio_emb = _l2(audio_emb)
+        text_emb = _l2(text_emb)
+    sim = audio_emb @ text_emb.T
+    a2t = evaluate_direction(sim, ks, direction="a2t")
+    t2a = evaluate_direction(sim.T, ks, direction="t2a")
+    return [a2t, t2a]
+
+
+def _l2(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
+    return x / (np.linalg.norm(x, axis=1, keepdims=True) + eps)
+
+
