@@ -112,3 +112,18 @@ def _l2(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
     return x / (np.linalg.norm(x, axis=1, keepdims=True) + eps)
 
 
+def aggregate_reports(reports: Iterable[RetrievalReport],
+                      ks: Sequence[int] = (1, 5, 10)) -> Dict[str, float]:
+    """Average R@k / MedR across the supplied directions (the 'rsum' summary).
+
+    ``rsum`` -- the sum of all recall values across both directions -- is a
+    common single-number score for ranking checkpoints, so we include it too.
+    """
+    reports = list(reports)
+    out: Dict[str, float] = {}
+    for k in ks:
+        vals = [r.recall[k] for r in reports]
+        out[f"R@{k}_mean"] = round(100.0 * float(np.mean(vals)), 2)
+    out["MedR_mean"] = float(np.mean([r.medr for r in reports]))
+    out["rsum"] = round(sum(100.0 * v for r in reports for v in r.recall.values()), 2)
+    return out
