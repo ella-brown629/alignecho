@@ -75,3 +75,39 @@ def embed_manifest(model: AlignEchoModel, manifest: str,
     }
 
 
+def run_benchmark(manifest: str,
+                  checkpoint: Optional[str] = None,
+                  output_dir: str = "bench_out",
+                  ks=(1, 5, 10),
+                  model_name: str = "distilbert-base-uncased",
+                  device: str = "cpu") -> Dict:
+    """Full benchmark: embed -> evaluate both directions -> persist report."""
+    os.makedirs(output_dir, exist_ok=True)
+    model = load_model(checkpoint, text_cfg=TextEncoderConfig(model_name=model_name))
+    emb = embed_manifest(model, manifest, model_name=model_name, device=device)
+
+    reports = evaluate_bidirectional(emb["audio"], emb["text"], ks=ks)
+    rows = [r.as_row() for r in reports]
+    summary = aggregate_reports(reports, ks=ks)
+
+    result = {
+        "manifest": manifest,
+        "checkpoint": checkpoint,
+        "n_pairs": int(emb["audio"].shape[0]),
+        "directions": rows,
+        "summary": summary,
+    }
+
+    with open(os.path.join(output_dir, "report.json"), "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2)
+
+    if _HAS_PANDAS:
+        df = pd.DataFrame(rows)
+        df.to_csv(os.path.join(output_dir, "report.csv"), index=False)
+        print(df.to_string(index=False))
+    else:  # pragma: no cover
+        print(json.dumps(rows, indent=2))
+    print("summary:", summary)
+    return result
+
+
