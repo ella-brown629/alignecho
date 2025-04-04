@@ -111,3 +111,16 @@ def run_benchmark(manifest: str,
     return result
 
 
+def format_markdown_table(rows: List[Dict]) -> str:
+    """Render benchmark rows as a GitHub-flavoured markdown table.
+
+    Handy for pasting results straight into a PR description or the README.
+    """
+    if not rows:
+        return "(no results)"
+    headers = list(rows[0].keys())
+    lines = ["| " + " | ".join(headers) + " |",
+             "| " + " | ".join("---" for _ in headers) + " |"]
+    for r in rows:
+        lines.append("| " + " | ".join(str(r.get(h, "")) for h in headers) + " |")
+    return "\n".join(lines)
