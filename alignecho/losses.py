@@ -79,3 +79,28 @@ class TripletMarginLoss(nn.Module):
         return (hard_t.mean() + hard_a.mean())
 
 
+class HybridContrastiveLoss(nn.Module):
+    """Convex combination of InfoNCE and triplet, controlled by ``alpha``.
+
+    alpha=1 -> pure InfoNCE, alpha=0 -> pure triplet. The triplet term works on
+    raw (unscaled) embeddings while InfoNCE uses the temperature-scaled logits,
+    so callers must pass both.
+    """
+
+    def __init__(self, alpha: float = 0.8, margin: float = 0.2,
+                 label_smoothing: float = 0.0):
+        super().__init__()
+        if not 0.0 <= alpha <= 1.0:
+            raise ValueError("alpha must be in [0, 1]")
+        self.alpha = alpha
+        self.nce = InfoNCELoss(label_smoothing)
+        self.triplet = TripletMarginLoss(margin)
+
+    def forward(self, logits, audio_emb, text_emb):
+        l_nce = self.nce(logits)
+        if self.alpha >= 1.0:
+            return l_nce
+        l_tri = self.triplet(audio_emb, text_emb)
+        return self.alpha * l_nce + (1.0 - self.alpha) * l_tri
+
+
