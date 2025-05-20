@@ -104,3 +104,12 @@ class HybridContrastiveLoss(nn.Module):
         return self.alpha * l_nce + (1.0 - self.alpha) * l_tri
 
 
+def alignment_accuracy(logits: torch.Tensor) -> torch.Tensor:
+    """Top-1 diagonal accuracy of a batch similarity matrix (a sanity metric)."""
+    b = logits.size(0)
+    targets = torch.arange(b, device=logits.device)
+    pred_a = logits.argmax(dim=1)
+    pred_t = logits.argmax(dim=0)
+    acc_a = (pred_a == targets).float().mean()
+    acc_t = (pred_t == targets).float().mean()
+    return 0.5 * (acc_a + acc_t)
