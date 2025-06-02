@@ -60,8 +60,7 @@ def _from_dict(cls, data: Dict[str, Any]):
     known = {f.name: f for f in fields(cls)}
     for key, value in data.items():
         if key not in known:
-            # TODO: be strict about unknown keys; silently skipping for now
-            continue
+            raise KeyError(f"unknown config key '{key}' for {cls.__name__}")
         f = known[key]
         if dataclasses.is_dataclass(f.type) and isinstance(value, dict):
             kwargs[key] = _from_dict(f.type, value)
