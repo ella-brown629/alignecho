@@ -64,3 +64,35 @@ def _cmd_align(args: argparse.Namespace) -> int:
     return 0
 
 
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="alignecho",
+        description="Cross-modal audio-text alignment & retrieval toolkit.",
+    )
+    sub = p.add_subparsers(dest="command", required=True)
+
+    pt = sub.add_parser("train", help="train the two-tower contrastive model")
+    pt.add_argument("--config", required=True, help="path to a training YAML")
+    pt.add_argument("--output-dir", default=None)
+    pt.add_argument("--device", default=None, choices=[None, "cpu", "cuda"])
+    pt.set_defaults(func=_cmd_train)
+
+    pb = sub.add_parser("bench", help="benchmark retrieval on a manifest")
+    pb.add_argument("--manifest", required=True)
+    pb.add_argument("--checkpoint", default=None)
+    pb.add_argument("--output-dir", default="bench_out")
+    pb.add_argument("--text-model", default="distilbert-base-uncased")
+    pb.add_argument("--ks", type=int, nargs="+", default=[1, 5, 10])
+    pb.add_argument("--device", default="cpu")
+    pb.set_defaults(func=_cmd_bench)
+
+    pa = sub.add_parser("align", help="forced-align one audio-text pair")
+    pa.add_argument("--audio", required=True, help=".npy of (T_a, D) frames")
+    pa.add_argument("--text", required=True, help=".npy of (T_t, D) tokens")
+    pa.add_argument("--band", type=int, default=None, help="Sakoe-Chiba radius")
+    pa.add_argument("--hop", type=float, default=None,
+                    help="audio frame hop in seconds, to emit time spans")
+    pa.set_defaults(func=_cmd_align)
+    return p
+
+
