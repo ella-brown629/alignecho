@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alignecho"
-version = "0.4.0"
+version = "0.6.0"
 description = "Cross-modal audio-text alignment & retrieval: contrastive two-tower encoders + DTW alignment."
 readme = "README.md"
 requires-python = ">=3.8"
@@ -48,3 +48,11 @@ Issues = "https://github.com/ella-brown629/alignecho/issues"
 
 [tool.setuptools.packages.find]
 include = ["alignecho*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
