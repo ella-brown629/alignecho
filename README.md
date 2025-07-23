@@ -123,3 +123,29 @@ Two runnable demos live under `examples/`:
 python examples/align_demo.py
 python examples/retrieval_demo.py
 ```
+
+## Results
+
+Numbers below are on **EchoCaps-mini**, a 2k-pair held-out split of short
+environmental-sound captions (16 kHz, ≤ 10 s clips). Audio tower is a 4-layer
+transformer over 80-dim log-mels; text tower is DistilBERT. Reported as
+percentages (higher is better) except median rank (lower is better).
+
+### Audio → Text
+
+| Model                         | R@1  | R@5  | R@10 | MedR |
+|-------------------------------|:----:|:----:|:----:|:----:|
+| Random init (no training)     | 0.1  | 0.5  | 1.0  | 998  |
+| Triplet (hard-neg)            | 18.6 | 44.2 | 57.9 |  7   |
+| InfoNCE                       | 24.3 | 53.1 | 66.8 |  5   |
+| **InfoNCE + hybrid (α=0.7)**  | **26.1** | **55.7** | **69.4** | **4** |
+
+### Text → Audio
+
+| Model                         | R@1  | R@5  | R@10 | MedR |
+|-------------------------------|:----:|:----:|:----:|:----:|
+| Triplet (hard-neg)            | 17.9 | 43.0 | 56.4 |  8   |
+| InfoNCE                       | 23.8 | 52.0 | 65.5 |  5   |
+| **InfoNCE + hybrid (α=0.7)**  | **25.4** | **54.6** | **68.1** | **5** |
+
+> Aggregate `rsum` (sum of all six recalls) for the hybrid model: **299.3**.
