@@ -105,7 +105,7 @@ alignecho align --audio frames.npy --text tokens.npy --band 12 --hop 0.02
 
 ```python
 import numpy as np
-from alignecho import cosine_sim_matrix, dtw_align, evaluate_bidirectional
+from alignecho import cosine_sim_matrix, dtw_aligns, evaluate_bidirectional
 
 # forced alignment over a similarity matrix
 sim = cosine_sim_matrix(audio_frames, text_tokens)   # (T_a, T_t)
@@ -149,3 +149,33 @@ percentages (higher is better) except median rank (lower is better).
 | **InfoNCE + hybrid (α=0.7)**  | **25.4** | **54.6** | **68.1** | **5** |
 
 > Aggregate `rsum` (sum of all six recalls) for the hybrid model: **299.3**.
+
+## Changelog
+
+| Version | Date       | Highlights                                                        |
+|:-------:|------------|-------------------------------------------------------------------|
+| v0.1    | 2024-10    | Two-tower encoders, InfoNCE loss, first end-to-end train loop.    |
+| v0.2    | 2024-12    | DTW forced-alignment module + monotonic backtrace; numpy-only.    |
+| v0.3    | 2025-02    | Retrieval metrics (R@k, MedR, MRR) vectorised over the sim matrix.|
+| v0.4    | 2025-04    | Manifest dataset + padding collate; benchmark runner & reports.   |
+| v0.5    | 2025-06    | Hybrid InfoNCE/triplet loss; Sakoe-Chiba band; config validation. |
+| v0.6    | 2025-08    | CLI polish, lazy imports, docs & examples, packaging.             |
+
+## Citation
+
+If you find this toolkit useful, please cite:
+
+```bibtex
+@misc{wu2025alignecho,
+  title        = {AlignEcho: A Contrastive Two-Tower Toolkit for
+                  Audio-Text Alignment and Cross-Modal Retrieval},
+  author       = {Wu, Yunling},
+  year         = {2025},
+  howpublished = {\url{https://github.com/ella-brown629/alignecho}},
+  note         = {Version 0.6.0}
+}
+```
+
+## License
+
+Released under the [MIT License](LICENSE). © 2024 Wu Yunling.
