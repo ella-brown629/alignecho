@@ -105,7 +105,7 @@ alignecho align --audio frames.npy --text tokens.npy --band 12 --hop 0.02
 
 ```python
 import numpy as np
-from alignecho import cosine_sim_matrix, dtw_aligns, evaluate_bidirectional
+from alignecho import cosine_sim_matrix, dtw_align, evaluate_bidirectional
 
 # forced alignment over a similarity matrix
 sim = cosine_sim_matrix(audio_frames, text_tokens)   # (T_a, T_t)
