@@ -2,11 +2,34 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
+.eggs/
+build/
+dist/
 .pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Virtual envs
 .venv/
 venv/
+env/
 
-# OS
+# Runs / artifacts
+runs/
+bench_out/
+*.pt
+*.ckpt
+checkpoints/
+wandb/
+
+# Data (keep manifests under examples/, not raw audio)
+data/
+*.wav
+*.flac
+*.npy
+
+# Editors / OS
+.idea/
+.vscode/
 .DS_Store
